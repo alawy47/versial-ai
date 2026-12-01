@@ -15,6 +15,7 @@
       <a class="brand" href="#"><span class="brand-mark">V</span><span>VERITAS<span class="brand-ai"> AI</span><small>NEWS INTELLIGENCE</small></span></a>
       <div class="nav-label">WORKSPACE</div>
       <a class="nav-item active" href="#analyzer"><span>⌕</span> News Analyzer</a>
+      <a class="nav-item" href="#claims"><span>✓</span> Claim Check</a>
       <a class="nav-item" href="#overview"><span>▦</span> Overview</a>
       <div class="sidebar-bottom">
         <div class="status-card"><span class="pulse"></span><div><b>AI engine</b><small id="engine-status">Checking connection…</small></div></div>
@@ -52,11 +53,25 @@
           <div class="result-main"><div class="result-symbol" id="result-symbol">✓</div><div><small>PREDICTED CLASS</small><h2 id="prediction">—</h2><p id="label-text">Model classification</p></div><div class="confidence"><small>MODEL CONFIDENCE</small><strong id="confidence">—</strong><div class="meter"><span id="confidence-bar"></span></div></div></div>
           <div class="disclaimer" id="disclaimer">This is a dataset-trained text classifier, not independent fact-checking.</div>
         </section>
+
+        <section class="claims-section" id="claims">
+          <div class="section-heading"><div><div class="eyebrow">CLAIM CHECK</div><h3>هل تم تدقيق هذا الادعاء؟</h3></div><span class="step">02 <i>/</i> LOOKUP</span></div>
+          <div class="analyzer-card">
+            <div class="input-head"><label for="claim-text">CLAIM · الادعاء</label><span id="claim-count">0 characters</span></div>
+            <textarea id="claim-text" dir="auto" class="claim-input" placeholder="الصق ادعاءً قصيراً، مثل: منظمة الصحة العالمية تقول الكحول لا يقتل كورونا"></textarea>
+            <div class="input-footer"><span>يبحث في قاعدة ادعاءات عربية دقّقتها جهات تدقيق (2016–2021). غياب النتيجة لا يعني أن الادعاء صحيح.</span><button id="claim-btn" class="primary-btn"><span>Search fact-checks</span><b>→</b></button></div>
+          </div>
+          <div id="claim-msg" class="error-box" hidden></div>
+          <div id="claim-results" class="claim-results" aria-live="polite"></div>
+          <footer>Claims database: AraFacts (Sheikh Ali, Mansour, Elsayed &amp; Al-Ali, 2021), CC BY-NC 4.0. Each result links to the original report by Misbar, Fatabyyano or AFP Factuel. Matching is by text similarity only.</footer>
+        </section>
+
         <footer>This tool identifies patterns learned from its training dataset. It does not independently verify whether claims are true.</footer>
       </section>
     </main>
   </div>
   <script src="static/model.js"></script>
+  <script src="static/claims.js"></script>
   <script src="static/app.js"></script>
 </body>
 </html>

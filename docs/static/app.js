@@ -90,3 +90,45 @@ function showError(message) {
   errorBox.hidden = false;
 }
 checkHealth();
+
+// ---- Claim check (fact-check lookup) ----
+const claimText = document.getElementById("claim-text");
+const claimBtn = document.getElementById("claim-btn");
+const claimMsg = document.getElementById("claim-msg");
+const claimOut = document.getElementById("claim-results");
+claimText.addEventListener("input", () => {
+  document.getElementById("claim-count").textContent = `${claimText.value.length.toLocaleString()} characters`;
+});
+claimText.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") claimBtn.click(); });
+const VERDICT = {
+  F: ["false", "مفنَّد · False"], P: ["partly", "مضلِّل جزئياً · Partly false"], T: ["true", "صحيح · True"],
+  S: ["other", "ساخر · Sarcasm"], U: ["other", "غير قابل للتحقق · Unverifiable"] };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function renderClaims(results) {
+  claimOut.replaceChildren();
+  const best = results[0], b = ClaimCheck.band(best.sim);
+  if (b === "none") {
+    claimOut.append(el("div", "claim-note", "ما لقيت تدقيقاً لهذا الادعاء في القاعدة (أقرب نتيجة تشابهها " + Math.round(best.sim * 100) + "٪ فقط). هذا لا يعني أن الادعاء صحيح أو مزيف: القاعدة تغطي ادعاءات 2016–2021 فقط، وقد لا يكون الادعاء مدقَّقاً."));
+    return;
+  }
+  if (b === "similar") claimOut.append(el("div", "claim-note", "أقرب نتيجة مشابهة وليست مطابقة مؤكدة. تأكد من النص قبل الاعتماد عليها."));
+  results.filter((r) => ClaimCheck.band(r.sim) !== "none").forEach((r) => {
+    const v = VERDICT[r.l] || VERDICT.U, item = el("article", "claim-item"), top = el("div", "claim-top");
+    top.append(el("span", "claim-badge " + v[0], v[1]));
+    const sim = el("span", "claim-sim"); sim.append("SIMILARITY ", el("b", "", Math.round(r.sim * 100) + "%")); top.append(sim);
+    const text = el("p", "claim-text", r.t); text.dir = "auto";
+    const meta = el("div", "claim-meta"); meta.append(el("span", "", r.s), el("span", "", r.d));
+    const link = el("a", "", "Read the fact-check ↗"); link.href = r.u; link.target = "_blank"; link.rel = "noopener noreferrer"; meta.append(link);
+    item.append(top, text, meta); claimOut.append(item);
+  });
+}
+claimBtn.addEventListener("click", async () => {
+  const q = claimText.value.trim(); claimMsg.hidden = true; claimOut.replaceChildren();
+  const letters = (q.match(/\p{L}/gu) || []).length, ar = (q.match(/\p{Script=Arabic}/gu) || []).length;
+  if (q.length < 15) { claimMsg.textContent = "اكتب ادعاءً من 15 حرفاً على الأقل."; claimMsg.hidden = false; return; }
+  if (!letters || ar / letters < 0.6) { claimMsg.textContent = "قاعدة الادعاءات عربية فقط. اكتب الادعاء بالعربية."; claimMsg.hidden = false; return; }
+  claimBtn.disabled = true; claimBtn.querySelector("span").textContent = "Searching…";
+  try { await ClaimCheck.load("claims_db.json"); renderClaims(ClaimCheck.search(q, 3)); }
+  catch { claimMsg.textContent = "تعذر تحميل قاعدة الادعاءات. أعد تحميل الصفحة."; claimMsg.hidden = false; }
+  finally { claimBtn.disabled = false; claimBtn.querySelector("span").textContent = "Search fact-checks"; }
+});
