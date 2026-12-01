@@ -73,15 +73,25 @@ function renderResult(data) {
   const title = isFake ? "FAKE NEWS" : normalized.includes("real") ? "REAL NEWS" : label.toUpperCase();
   const rawConfidence = Number(data.confidence);
   const pct = Number.isFinite(rawConfidence) ? (rawConfidence <= 1 ? rawConfidence * 100 : rawConfidence) : null;
-  document.getElementById("prediction").textContent = title;
-  document.getElementById("label-text").textContent = `Model label: ${label}`;
-  document.getElementById("confidence").textContent = pct === null ? "Not provided" : `${pct.toFixed(2)}%`;
-  document.getElementById("confidence-bar").style.width = pct === null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
-  document.getElementById("result-symbol").textContent = isFake ? "!" : "✓";
-  document.getElementById("result-symbol").style.background = isFake ? "#3b2630" : "#18372f";
-  document.getElementById("result-symbol").style.color = isFake ? "#ff9eaf" : "#65dfb4";
-  document.getElementById("disclaimer").textContent = (data.shortText ? "تنبيه: النص قصير، فالنتيجة غير موثوقة (الموديل يقرأ الأسلوب وحاجته لنص أطول). Short text: low reliability. " : "") + (data.disclaimer || "This is a dataset-trained text classifier. It does not independently fact-check claims.");
-  const tag = document.getElementById("result-tag"); tag.textContent = data.shortText ? "LOW RELIABILITY" : "COMPLETE";
+  const sym = document.getElementById("result-symbol");
+  if (data.shortText) {
+    // Too little text for a reliable verdict: show UNCERTAIN, keep the raw lean as a small hint only.
+    document.getElementById("prediction").textContent = "غير متأكد · UNCERTAIN";
+    document.getElementById("label-text").textContent = `النص قصير. الموديل يميل إلى ${isFake ? "FAKE" : "REAL"} (${pct === null ? "—" : pct.toFixed(0) + "%"}) لكن هذا غير موثوق. / Short text: the model leans ${isFake ? "FAKE" : "REAL"}, unreliable.`;
+    document.getElementById("confidence").textContent = "—";
+    document.getElementById("confidence-bar").style.width = "0%";
+    sym.textContent = "?"; sym.style.background = "#3a3020"; sym.style.color = "#ffc872";
+  } else {
+    document.getElementById("prediction").textContent = title;
+    document.getElementById("label-text").textContent = `Model label: ${label}`;
+    document.getElementById("confidence").textContent = pct === null ? "Not provided" : `${pct.toFixed(2)}%`;
+    document.getElementById("confidence-bar").style.width = pct === null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
+    sym.textContent = isFake ? "!" : "✓";
+    sym.style.background = isFake ? "#3b2630" : "#18372f";
+    sym.style.color = isFake ? "#ff9eaf" : "#65dfb4";
+  }
+  document.getElementById("disclaimer").textContent = (data.shortText ? "تنبيه: النص قصير جداً فلا يمكن الحكم عليه. الموديل يقرأ الأسلوب ويحتاج نصاً أطول (فقرة على الأقل). Short text: no verdict. " : "") + (data.disclaimer || "This is a dataset-trained text classifier. It does not independently fact-check claims.");
+  const tag = document.getElementById("result-tag"); tag.textContent = data.shortText ? "NO VERDICT" : "COMPLETE";
   resultCard.hidden = false;
   resultCard.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
