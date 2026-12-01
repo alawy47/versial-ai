@@ -16,6 +16,11 @@ const VeritasModel = (() => {
     const tk = tokens(text), counts = new Map();
     const add = (g) => { const i = index.get(g); if (i !== undefined) counts.set(i, (counts.get(i) || 0) + 1); };
     for (let i = 0; i < tk.length; i++) { add(tk[i]); if (i + 1 < tk.length) add(tk[i] + " " + tk[i + 1]); }
+    const letters = (text.match(/\p{L}/gu) || []).length;
+    const latin = (text.match(/\p{Script=Latin}/gu) || []).length;
+    const known = counts.size;
+    if (letters > 0 && latin / letters < 0.6) return { unsupported: "language" };
+    if (known < 8) return { unsupported: "short" };
     let norm = 0; const vals = [];
     for (const [i, c] of counts) { const v = (1 + Math.log(c)) * M.idf[i]; vals.push([i, v]); norm += v * v; }
     norm = Math.sqrt(norm) || 1;

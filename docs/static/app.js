@@ -48,6 +48,12 @@ button.addEventListener("click", async () => {
   try {
     await new Promise((r) => setTimeout(r, 50));
     const data = VeritasModel.predict(article);
+    if (data.unsupported) {
+      showError(data.unsupported === "language"
+        ? "This model was trained on English news only, so it cannot analyze this text. Paste an English news article."
+        : "Not enough recognizable English text for a reliable result. Paste a longer English article (several sentences).");
+      return;
+    }
     renderResult(data);
   } catch (error) {
     const offline = error instanceof TypeError; // network failure / server asleep
