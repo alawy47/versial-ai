@@ -39,8 +39,8 @@ button.addEventListener("click", async () => {
   const article = textArea.value.trim();
   errorBox.hidden = true;
   resultCard.hidden = true;
-  if (article.length < 30) {
-    showError("Please enter at least 30 characters of article text.");
+  if (article.length < 1) {
+    showError("Paste some text first.");
     return;
   }
   button.disabled = true;
@@ -53,7 +53,7 @@ button.addEventListener("click", async () => {
     if (data.unsupported) {
       showError(data.unsupported === "language"
         ? "Supported languages: English and Arabic. Paste a news article in one of them."
-        : "Text is too short for a reliable result. Paste a full news article (at least 2-3 sentences). This tool detects writing style, it cannot verify facts or answer questions.");
+        : "No recognizable words in this text for the model. Try a longer text in English or Arabic.");
       return;
     }
     renderResult(data);
@@ -80,7 +80,8 @@ function renderResult(data) {
   document.getElementById("result-symbol").textContent = isFake ? "!" : "✓";
   document.getElementById("result-symbol").style.background = isFake ? "#3b2630" : "#18372f";
   document.getElementById("result-symbol").style.color = isFake ? "#ff9eaf" : "#65dfb4";
-  document.getElementById("disclaimer").textContent = data.disclaimer || "This is a dataset-trained text classifier. It does not independently fact-check claims.";
+  document.getElementById("disclaimer").textContent = (data.shortText ? "تنبيه: النص قصير، فالنتيجة غير موثوقة (الموديل يقرأ الأسلوب وحاجته لنص أطول). Short text: low reliability. " : "") + (data.disclaimer || "This is a dataset-trained text classifier. It does not independently fact-check claims.");
+  const tag = document.getElementById("result-tag"); tag.textContent = data.shortText ? "LOW RELIABILITY" : "COMPLETE";
   resultCard.hidden = false;
   resultCard.scrollIntoView({behavior:"smooth", block:"nearest"});
 }

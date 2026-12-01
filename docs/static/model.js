@@ -30,7 +30,8 @@ const VeritasModel = (() => {
     const tk = tokens(text), counts = new Map();
     const add = (g) => { const i = M.index.get(g); if (i !== undefined) counts.set(i, (counts.get(i) || 0) + 1); };
     for (let i = 0; i < tk.length; i++) { add(tk[i]); if (i + 1 < tk.length) add(tk[i] + " " + tk[i + 1]); }
-    if (counts.size < 30) return { unsupported: "short" };
+    if (counts.size === 0) return { unsupported: "empty" };
+    const shortText = counts.size < 30;
     let norm = 0; const vals = [];
     for (const [i, c] of counts) { const v = (1 + Math.log(c)) * M.idf[i]; vals.push([i, v]); norm += v * v; }
     norm = Math.sqrt(norm) || 1;
@@ -43,7 +44,7 @@ const VeritasModel = (() => {
     pReal /= M.w.length;
     const real = M.classes.indexOf("real") === 1 ? pReal : 1 - pReal;
     const label = real >= 0.5 ? "real" : "fake";
-    return { lang, label, prediction: label === "real" ? "REAL NEWS" : "FAKE NEWS",
+    return { lang, label, shortText, prediction: label === "real" ? "REAL NEWS" : "FAKE NEWS",
              confidence: Math.round(Math.max(real, 1 - real) * 10000) / 100,
              disclaimer: lang === "ar"
                ? "Arabic model: trained on articles labelled by the credibility of their source website, not by fact-checking each claim. Treat the result as a style/source signal only (about 82% accuracy on its test set)."
