@@ -20,7 +20,7 @@ const VeritasModel = (() => {
     const latin = (text.match(/\p{Script=Latin}/gu) || []).length;
     const known = counts.size;
     if (letters > 0 && latin / letters < 0.6) return { unsupported: "language" };
-    if (known < 8) return { unsupported: "short" };
+    if (known < 30) return { unsupported: "short" };
     let norm = 0; const vals = [];
     for (const [i, c] of counts) { const v = (1 + Math.log(c)) * M.idf[i]; vals.push([i, v]); norm += v * v; }
     norm = Math.sqrt(norm) || 1;

@@ -51,7 +51,7 @@ button.addEventListener("click", async () => {
     if (data.unsupported) {
       showError(data.unsupported === "language"
         ? "This model was trained on English news only, so it cannot analyze this text. Paste an English news article."
-        : "Not enough recognizable English text for a reliable result. Paste a longer English article (several sentences).");
+        : "Text is too short for a reliable result. Paste a full English news article (at least 2-3 sentences). This tool detects writing style, it cannot verify facts or answer questions.");
       return;
     }
     renderResult(data);
