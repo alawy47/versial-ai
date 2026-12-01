@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VERITAS AI — News Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">V</span><span>VERITAS<span class="brand-ai"> AI</span><small>NEWS INTELLIGENCE</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <a class="nav-item active" href="#analyzer"><span>⌕</span> News Analyzer</a>
+      <a class="nav-item" href="#overview"><span>▦</span> Overview</a>
+      <div class="sidebar-bottom">
+        <div class="status-card"><span class="pulse"></span><div><b>AI engine</b><small id="engine-status">Checking connection…</small></div></div>
+        <div class="side-foot">VERITAS AI <span>v1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">INTELLIGENCE PLATFORM <span class="live-dot"></span> LIVE</div><h1>News Analyzer</h1></div>
+        <div class="top-right"><span class="secure"><span>◈</span> AI MODEL</span><div class="avatar">V</div></div>
+      </header>
+
+      <section class="welcome">
+        <div><div class="eyebrow purple">AI-POWERED CONTENT ANALYSIS</div><h2>Separate signal from <em>noise.</em></h2><p>Analyze a news article and let the trained VERITAS model assess its writing patterns.</p></div>
+        <div class="orb"><div class="orb-inner">V</div></div>
+      </section>
+
+      <section class="stats" id="overview">
+        <article class="stat-card"><span class="stat-icon">◎</span><small>MODEL TEST ACCURACY</small><strong>99.73<span>%</span></strong><label>Held-out ISOT test split</label></article>
+        <article class="stat-card"><span class="stat-icon">▤</span><small>TRAINING DATASET</small><strong>39,100</strong><label>Articles prepared</label></article>
+        <article class="stat-card"><span class="stat-icon">◉</span><small>MODEL STATUS</small><strong id="model-status" class="checking">CHECKING…</strong><label id="model-caption">Checking API health…</label></article>
+      </section>
+
+      <section class="workspace" id="analyzer">
+        <div class="section-heading"><div><div class="eyebrow">ANALYSIS WORKSPACE</div><h3>Inspect an article</h3></div><span class="step">01 <i>/</i> INPUT</span></div>
+        <div class="analyzer-card">
+          <div class="input-head"><label for="news-text">ARTICLE TEXT</label><span id="char-count">0 characters</span></div>
+          <textarea id="news-text" placeholder="Paste the headline and article text here…"></textarea>
+          <div class="input-footer"><span>For best results, include the full article rather than only a headline.</span><button id="analyze-btn" class="primary-btn"><span>Analyze article</span><b>→</b></button></div>
+        </div>
+        <div id="error-box" class="error-box" hidden></div>
+        <section id="result-card" class="result-card" hidden aria-live="polite">
+          <div class="result-top"><div><div class="eyebrow">MODEL ASSESSMENT</div><h3>Analysis result</h3></div><span class="result-tag" id="result-tag">COMPLETE</span></div>
+          <div class="result-main"><div class="result-symbol" id="result-symbol">✓</div><div><small>PREDICTED CLASS</small><h2 id="prediction">—</h2><p id="label-text">Model classification</p></div><div class="confidence"><small>MODEL CONFIDENCE</small><strong id="confidence">—</strong><div class="meter"><span id="confidence-bar"></span></div></div></div>
+          <div class="disclaimer" id="disclaimer">This is a dataset-trained text classifier, not independent fact-checking.</div>
+        </section>
+        <footer>This tool identifies patterns learned from its training dataset. It does not independently verify whether claims are true.</footer>
+      </section>
+    </main>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
