@@ -47,11 +47,13 @@ button.addEventListener("click", async () => {
   button.querySelector("span").textContent = "Analyzing…";
   try {
     await new Promise((r) => setTimeout(r, 50));
-    const data = VeritasModel.predict(article);
+    const lang = VeritasModel.detectLanguage(article);
+    if (lang === "ar") await VeritasModel.loadArabic("model_ar.json");
+    const data = VeritasModel.predict(article, lang);
     if (data.unsupported) {
       showError(data.unsupported === "language"
-        ? "This model was trained on English news only, so it cannot analyze this text. Paste an English news article."
-        : "Text is too short for a reliable result. Paste a full English news article (at least 2-3 sentences). This tool detects writing style, it cannot verify facts or answer questions.");
+        ? "Supported languages: English and Arabic. Paste a news article in one of them."
+        : "Text is too short for a reliable result. Paste a full news article (at least 2-3 sentences). This tool detects writing style, it cannot verify facts or answer questions.");
       return;
     }
     renderResult(data);
