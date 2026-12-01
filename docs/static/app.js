@@ -77,13 +77,18 @@ function renderResult(data) {
   if (data.shortText) {
     // Too little text for a reliable verdict: show UNCERTAIN, keep the raw lean as a small hint only.
     document.getElementById("prediction").textContent = "غير متأكد · UNCERTAIN";
-    document.getElementById("label-text").textContent = `النص قصير. الموديل يميل إلى ${isFake ? "FAKE" : "REAL"} (${pct === null ? "—" : pct.toFixed(0) + "%"}) لكن هذا غير موثوق. / Short text: the model leans ${isFake ? "FAKE" : "REAL"}, unreliable.`;
+    const lean = isFake ? "FAKE" : "REAL", lp = pct === null ? "—" : pct.toFixed(0) + "%";
+    const lt = document.getElementById("label-text");
+    lt.replaceChildren();
+    const l1 = document.createElement("div"); l1.dir = "rtl"; l1.textContent = "النص قصير. الموديل يميل إلى " + lean + " (" + lp + ") لكن هذا غير موثوق.";
+    const l2 = document.createElement("div"); l2.textContent = "Short text: the model leans " + lean + ", unreliable.";
+    lt.append(l1, l2);
     document.getElementById("confidence").textContent = "—";
     document.getElementById("confidence-bar").style.width = "0%";
     sym.textContent = "?"; sym.style.background = "#3a3020"; sym.style.color = "#ffc872";
   } else {
     document.getElementById("prediction").textContent = title;
-    document.getElementById("label-text").textContent = `Model label: ${label}`;
+    document.getElementById("label-text").replaceChildren(document.createTextNode(`Model label: ${label}`));
     document.getElementById("confidence").textContent = pct === null ? "Not provided" : `${pct.toFixed(2)}%`;
     document.getElementById("confidence-bar").style.width = pct === null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
     sym.textContent = isFake ? "!" : "✓";

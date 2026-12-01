@@ -12,3 +12,6 @@
 .claim-meta{font-size:11px;color:#8b93aa;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .claim-meta a{color:#9a7bff;text-decoration:none;font-weight:600}.claim-meta a:hover{text-decoration:underline}
 .claim-note{font-size:11px;color:#939cb2;line-height:1.6;padding:11px 13px;border-radius:8px;background:#0d111c}
+
+.result-symbol{flex-shrink:0;min-width:49px;min-height:49px;align-self:flex-start}
+#prediction{white-space:normal}
