@@ -28,6 +28,8 @@ const VeritasModel = (() => {
     if (lang !== "en" && lang !== "ar") return { unsupported: "language" };
     const M = models[lang]; if (!M) return { unsupported: "loading" };
     const tk = tokens(text), counts = new Map();
+    // Text in another language written in the same script (French, Spanish, Persian, Urdu…) shares few words with the vocabulary.
+    if (tk.length >= 5 && tk.filter((t) => M.index.has(t)).length / tk.length < 0.6) return { unsupported: "language" };
     const add = (g) => { const i = M.index.get(g); if (i !== undefined) counts.set(i, (counts.get(i) || 0) + 1); };
     for (let i = 0; i < tk.length; i++) { add(tk[i]); if (i + 1 < tk.length) add(tk[i] + " " + tk[i + 1]); }
     if (counts.size === 0) return { unsupported: "empty" };
@@ -44,8 +46,9 @@ const VeritasModel = (() => {
     pReal /= M.w.length;
     const real = M.classes.indexOf("real") === 1 ? pReal : 1 - pReal;
     const label = real >= 0.5 ? "real" : "fake";
-    return { lang, label, shortText, prediction: label === "real" ? "REAL NEWS" : "FAKE NEWS",
-             confidence: Math.round(Math.max(real, 1 - real) * 10000) / 100,
+    const conf = Math.max(real, 1 - real);
+    return { lang, label, shortText, lowConfidence: conf < 0.75, prediction: label === "real" ? "REAL NEWS" : "FAKE NEWS",
+             confidence: Math.round(conf * 10000) / 100,
              disclaimer: lang === "ar"
                ? "Arabic model: trained on articles labelled by the credibility of their source website, not by fact-checking each claim. Treat the result as a style/source signal only (about 82% accuracy on its test set)."
                : "Automated dataset-based classification only; this result does not prove whether a claim is true or false." };

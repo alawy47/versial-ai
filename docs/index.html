@@ -18,7 +18,7 @@
       <a class="nav-item" href="#claims"><span>✓</span> Claim Check</a>
       <a class="nav-item" href="#overview"><span>▦</span> Overview</a>
       <div class="sidebar-bottom">
-        <div class="status-card"><span class="pulse"></span><div><b>AI engine</b><small id="engine-status">Checking connection…</small></div></div>
+        <div class="status-card"><span class="pulse"></span><div><b>AI engine</b><small id="engine-status">Loading model…</small></div></div>
         <div class="side-foot">VERITAS AI <span>v1.0</span></div>
       </div>
     </aside>
@@ -37,7 +37,7 @@
       <section class="stats" id="overview">
         <article class="stat-card"><span class="stat-icon">◎</span><small>MODEL TEST ACCURACY</small><strong>99.13<span>%</span></strong><label>Held-out ISOT test split</label></article>
         <article class="stat-card"><span class="stat-icon">▤</span><small>TRAINING DATASET</small><strong>34,100</strong><label>Articles prepared</label></article>
-        <article class="stat-card"><span class="stat-icon">◉</span><small>MODEL STATUS</small><strong id="model-status" class="checking">CHECKING…</strong><label id="model-caption">Checking API health…</label></article>
+        <article class="stat-card"><span class="stat-icon">◉</span><small>MODEL STATUS</small><strong id="model-status" class="checking">CHECKING…</strong><label id="model-caption">Downloading model…</label></article>
       </section>
 
       <section class="workspace" id="analyzer">
@@ -55,11 +55,11 @@
         </section>
 
         <section class="claims-section" id="claims">
-          <div class="section-heading"><div><div class="eyebrow">CLAIM CHECK</div><h3>هل تم تدقيق هذا الادعاء؟</h3></div><span class="step">02 <i>/</i> LOOKUP</span></div>
+          <div class="section-heading"><div><div class="eyebrow">CLAIM CHECK</div><h3>هل تم تدقيق هذا الادعاء؟</h3></div><span class="step" dir="ltr">02 <i>/</i> LOOKUP</span></div>
           <div class="analyzer-card">
             <div class="input-head"><label for="claim-text">CLAIM · الادعاء</label><span id="claim-count">0 characters</span></div>
             <textarea id="claim-text" dir="auto" class="claim-input" placeholder="الصق ادعاءً قصيراً، مثل: منظمة الصحة العالمية تقول الكحول لا يقتل كورونا"></textarea>
-            <div class="input-footer"><span>يبحث في قاعدة ادعاءات عربية دقّقتها جهات تدقيق (2016–2021). غياب النتيجة لا يعني أن الادعاء صحيح.</span><button id="claim-btn" class="primary-btn"><span>Search fact-checks</span><b>→</b></button></div>
+            <div class="input-footer"><span dir="rtl">يبحث في قاعدة ادعاءات عربية دقّقتها جهات تدقيق (2016–2021). غياب النتيجة لا يعني أن الادعاء صحيح.</span><button id="claim-btn" class="primary-btn"><span>Search fact-checks</span><b>→</b></button></div>
           </div>
           <div id="claim-msg" class="error-box" hidden></div>
           <div id="claim-results" class="claim-results" aria-live="polite"></div>
