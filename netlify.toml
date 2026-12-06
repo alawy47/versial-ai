@@ -2,3 +2,7 @@
 [build]
   publish = "docs"
   command = ""
+
+# Small serverless functions for the world-news feed (fetching RSS and article text the browser cannot fetch itself).
+[functions]
+  directory = "netlify/functions"
