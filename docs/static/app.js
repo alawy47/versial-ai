@@ -77,7 +77,8 @@ async function init() {
   } catch { renderEngine("failed"); }
 }
 
-button.addEventListener("click", async () => {
+button.addEventListener("click", () => analyzeNow());
+async function analyzeNow() {
   const article = textArea.value.trim();
   resetVerdict();
   if (!article) { showError("errEmpty"); return; }
@@ -95,7 +96,7 @@ button.addEventListener("click", async () => {
   } finally {
     button.disabled = false; label.textContent = t("analyze");
   }
-});
+}
 
 function showError(key) {
   lastError = key;
@@ -232,11 +233,13 @@ async function analyzeNews(x, btn) {
     if (r.ok) { const j = await r.json(); text = (j.title ? j.title + "\n\n" : "") + j.text; }
   } catch {}
   btn.disabled = false; btn.textContent = label;
-  if (!text) text = x.title + (x.summary ? "\n\n" + x.summary : ""); // fall back to the headline and summary
+  const headlineOnly = !text;
+  if (headlineOnly) text = x.title + (x.summary ? "\n\n" + x.summary : ""); // fall back to the headline and summary
   selectTab($("tab-article"));
   textArea.value = text; setCount(textArea, $("char-count"));
   $("tool").scrollIntoView({ behavior: "smooth" });
-  button.click();
+  await analyzeNow();
+  if (headlineOnly && lastResult) $("verdict-sub").textContent += " " + t("newsHeadlineOnly", x.source);
 }
 
 document.querySelectorAll("#news-filter button").forEach((b) => b.addEventListener("click", () => {

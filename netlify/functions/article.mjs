@@ -11,6 +11,6 @@ export default async (req) => {
     if (art.text.length < 200) return json({ error: "no article text found" }, 422);
     return json(art);
   } catch (e) {
-    return json({ error: "fetch failed" }, 502);
+    return json({ error: "fetch failed", detail: String(e && e.message || e).slice(0, 80) }, 502);
   }
 };
