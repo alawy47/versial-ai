@@ -1,0 +1,4 @@
+# Serve only the static in-browser site; keep server code, models and data off the public site.
+[build]
+  publish = "docs"
+  command = ""
