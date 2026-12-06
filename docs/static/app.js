@@ -58,8 +58,9 @@ button.addEventListener("click", async () => {
     }
     renderResult(data);
   } catch (error) {
-    const offline = error instanceof TypeError; // network failure / server asleep
-    showError(offline ? "Could not reach the server. If it was idle, it may be waking up — wait 30–60 seconds and try again." : (error.message || "Could not analyze this article."));
+    showError(error instanceof TypeError || /load failed/.test(error && error.message)
+      ? "Could not download the model. Check your connection and try again."
+      : "Could not analyze this article.");
   } finally {
     button.disabled = false;
     button.querySelector("span").textContent = "Analyze article";
@@ -87,16 +88,18 @@ function renderResult(data) {
     document.getElementById("confidence-bar").style.width = "0%";
     sym.textContent = "?"; sym.style.background = "#3a3020"; sym.style.color = "#ffc872";
   } else {
-    document.getElementById("prediction").textContent = title;
-    document.getElementById("label-text").replaceChildren(document.createTextNode(`Model label: ${label}`));
+    document.getElementById("prediction").textContent = data.lowConfidence ? `${title} ?` : title;
+    document.getElementById("label-text").replaceChildren(document.createTextNode(data.lowConfidence
+      ? `Low confidence: the model only slightly leans ${label}. Treat this as inconclusive.`
+      : `Model label: ${label}`));
     document.getElementById("confidence").textContent = pct === null ? "Not provided" : `${pct.toFixed(2)}%`;
     document.getElementById("confidence-bar").style.width = pct === null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
-    sym.textContent = isFake ? "!" : "✓";
-    sym.style.background = isFake ? "#3b2630" : "#18372f";
-    sym.style.color = isFake ? "#ff9eaf" : "#65dfb4";
+    sym.textContent = data.lowConfidence ? "?" : isFake ? "!" : "✓";
+    sym.style.background = data.lowConfidence ? "#3a3020" : isFake ? "#3b2630" : "#18372f";
+    sym.style.color = data.lowConfidence ? "#ffc872" : isFake ? "#ff9eaf" : "#65dfb4";
   }
   document.getElementById("disclaimer").textContent = (data.shortText ? "تنبيه: النص قصير جداً فلا يمكن الحكم عليه. الموديل يقرأ الأسلوب ويحتاج نصاً أطول (فقرة على الأقل). Short text: no verdict. " : "") + (data.disclaimer || "This is a dataset-trained text classifier. It does not independently fact-check claims.");
-  const tag = document.getElementById("result-tag"); tag.textContent = data.shortText ? "NO VERDICT" : "COMPLETE";
+  const tag = document.getElementById("result-tag"); tag.textContent = data.shortText ? "NO VERDICT" : data.lowConfidence ? "LOW CONFIDENCE" : "COMPLETE";
   resultCard.hidden = false;
   resultCard.scrollIntoView({behavior:"smooth", block:"nearest"});
 }
@@ -119,10 +122,10 @@ claimText.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e
 const VERDICT = {
   F: ["false", "مفنَّد · False"], P: ["partly", "مضلِّل جزئياً · Partly false"], T: ["true", "صحيح · True"],
   S: ["other", "ساخر · Sarcasm"], U: ["other", "غير قابل للتحقق · Unverifiable"] };
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (cls === "claim-note") e.dir = "rtl"; return e; }
 function renderClaims(results) {
   claimOut.replaceChildren();
-  const best = results[0], b = ClaimCheck.band(best.sim);
+  const best = results[0] || { sim: 0 }, b = ClaimCheck.band(best.sim);
   if (b === "none") {
     claimOut.append(el("div", "claim-note", "ما لقيت تدقيقاً لهذا الادعاء في القاعدة (أقرب نتيجة تشابهها " + Math.round(best.sim * 100) + "٪ فقط). هذا لا يعني أن الادعاء صحيح أو مزيف: القاعدة تغطي ادعاءات 2016–2021 فقط، وقد لا يكون الادعاء مدقَّقاً."));
     return;
@@ -139,12 +142,12 @@ function renderClaims(results) {
   });
 }
 claimBtn.addEventListener("click", async () => {
-  const q = claimText.value.trim(); claimMsg.hidden = true; claimOut.replaceChildren();
+  const q = claimText.value.trim(); claimMsg.hidden = true; claimMsg.dir = "auto"; claimOut.replaceChildren();
   const letters = (q.match(/\p{L}/gu) || []).length, ar = (q.match(/\p{Script=Arabic}/gu) || []).length;
-  if (q.length < 15) { claimMsg.textContent = "اكتب ادعاءً من 15 حرفاً على الأقل."; claimMsg.hidden = false; return; }
-  if (!letters || ar / letters < 0.6) { claimMsg.textContent = "قاعدة الادعاءات عربية فقط. اكتب الادعاء بالعربية."; claimMsg.hidden = false; return; }
+  if (q.length < 15) { claimMsg.textContent = "اكتب ادعاءً من 15 حرفاً على الأقل."; claimMsg.dir = "rtl"; claimMsg.hidden = false; return; }
+  if (!letters || ar / letters < 0.6) { claimMsg.textContent = "قاعدة الادعاءات عربية فقط. اكتب الادعاء بالعربية."; claimMsg.dir = "rtl"; claimMsg.hidden = false; return; }
   claimBtn.disabled = true; claimBtn.querySelector("span").textContent = "Searching…";
   try { await ClaimCheck.load("claims_db.json"); renderClaims(ClaimCheck.search(q, 3)); }
-  catch { claimMsg.textContent = "تعذر تحميل قاعدة الادعاءات. أعد تحميل الصفحة."; claimMsg.hidden = false; }
+  catch { claimMsg.textContent = "تعذر تحميل قاعدة الادعاءات. أعد تحميل الصفحة."; claimMsg.dir = "rtl"; claimMsg.hidden = false; }
   finally { claimBtn.disabled = false; claimBtn.querySelector("span").textContent = "Search fact-checks"; }
 });
