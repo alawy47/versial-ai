@@ -31,7 +31,8 @@ export async function safeFetch(url, ms = 8000) {
     const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), ms);
     try {
       const r = await fetch(url, { redirect: "manual", signal: ctrl.signal,
-        headers: { "user-agent": "Mozilla/5.0 (compatible; VeritasNewsReader/1.0)", accept: "text/html,application/xml,application/rss+xml;q=0.9,*/*;q=0.8" } });
+        headers: { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+          accept: "text/html,application/xhtml+xml,application/xml,application/rss+xml;q=0.9,*/*;q=0.8", "accept-language": "en,ar;q=0.8" } });
       if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { url = new URL(r.headers.get("location"), url).href; continue; }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return await r.text();
@@ -69,14 +70,25 @@ export function parseFeed(xml) {
   }).filter((x) => x.title && x.link);
 }
 
-// Pulls readable paragraphs out of an article page.
-export function extractArticle(html) {
-  html = html.replace(/<(script|style|noscript|svg|figure|figcaption|nav|footer|header|aside|form)[\s\S]*?<\/\1>/gi, " ");
-  const scope = (html.match(/<article[\s\S]*?<\/article>/gi) || []).sort((a, b) => b.length - a.length)[0] || html;
-  const paras = (scope.match(/<p[\s>][\s\S]*?<\/p>/gi) || []).map(stripTags)
-    .filter((p) => p.length >= 40 && !/^(sign up|subscribe|follow us|read more|copyright|©|advertisement)/i.test(p));
+// Pulls readable paragraphs out of an article page: tries each <article>/<main> block and the whole page,
+// and keeps whichever yields the most paragraph text (some sites wrap only a teaser in <article>).
+const BOILER = /(subscri|sign up|sign in|log in|newsletter|premium stor|follow us|read more|all rights reserved|copyright|©|advertisement|cookie|download the app|click here|this article is|share this)/i;
+function paragraphs(scope) {
   const seen = new Set(), out = [];
-  for (const p of paras) { if (!seen.has(p)) { seen.add(p); out.push(p); } }
+  for (const p of (scope.match(/<p[\s>][\s\S]*?<\/p>/gi) || []).map(stripTags)) {
+    if (p.length < 40 || BOILER.test(p.slice(0, 160)) || seen.has(p)) continue;
+    seen.add(p); out.push(p);
+  }
+  return out;
+}
+export function extractArticle(html) {
   const titleM = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i) || html.match(/<title>([\s\S]*?)<\/title>/i);
-  return { title: titleM ? stripTags(titleM[1]) : "", text: out.join("\n\n").slice(0, 8000) };
+  html = html.replace(/<(script|style|noscript|svg|figure|figcaption|nav|footer|header|aside|form)[\s\S]*?<\/\1>/gi, " ");
+  const scopes = [...(html.match(/<article[\s\S]*?<\/article>/gi) || []), ...(html.match(/<main[\s\S]*?<\/main>/gi) || []), html];
+  let best = [];
+  for (const sc of scopes) {
+    const ps = paragraphs(sc);
+    if (ps.join("").length > best.join("").length * 1.15) best = ps; // prefer the tighter block unless the wider one has clearly more text
+  }
+  return { title: titleM ? stripTags(titleM[1]) : "", text: best.join("\n\n").slice(0, 8000) };
 }
