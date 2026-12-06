@@ -21,7 +21,8 @@ const I18N = (() => {
       vReal: "يشبه الأخبار الموثوقة", vFake: "يشبه الأخبار المضلِّلة", vLow: "غير حاسم", vShort: "النص قصير جداً",
       subConf: (p) => `ثقة النموذج ${p}٪`,
       subLow: (lean, p) => `يميل قليلاً إلى «${lean}» بثقة ${p}٪ فقط. لا تعتمد على هذه النتيجة.`,
-      subShort: "يحتاج النموذج فقرة واحدة على الأقل ليحكم على الأسلوب. أضف نص الخبر كاملاً.",
+      subShort: "النص قصير، فالنتيجة أقل دقة. أضف نص الخبر كاملاً لنتيجة أدق.",
+      errShort: "اكتب نصاً من 15 حرفاً على الأقل.",
       leanReal: "موثوق", leanFake: "مضلِّل",
       scaleFake: "مضلِّل", scaleMid: "غير حاسم", scaleReal: "موثوق",
       sigFake: "كلمات قرّبته من المضلِّل", sigReal: "كلمات قرّبته من الموثوق", sigNone: "لا شيء بارز",
@@ -51,7 +52,7 @@ const I18N = (() => {
       m2: "يقارن الادعاء الذي تكتبه بأكثر من 53 ألف تقرير تدقيق نشرتها جهات مثل فتبيّن ومسبار و AFP و Snopes و Full Fact و Africa Check، ويعرض أقرب النتائج مع حكم المدقّق ورابط التقرير.",
       m3t: "الحدود",
       m3: "النموذج لا يعرف الوقائع ولا يتحقق من المصادر. البيانات العربية صُنّفت حسب موثوقية الموقع الناشر لا حسب صحة كل خبر، لذلك عامِل النتيجة كإشارة أولى، وارجع دائماً إلى مصدر موثوق قبل النشر.",
-      privacy: "لا يُرسل أي نص إلى خادم: النماذج تُحمَّل مرة واحدة وتعمل على جهازك.",
+      privacy: "تحليل المقال يعمل على جهازك ولا يُرسل نصه إلى أي خادم. البحث عن الادعاءات وجلب الأخبار يمرّان عبر خادم الموقع ولا يُحفظ منهما شيء.",
       credits: "قواعد الادعاءات: AraFacts (CC BY-NC 4.0)، و fact-check-bureau (CC BY 4.0)، و ClaimReview 2025Q4 (CC BY-NC 4.0). كل نتيجة تنسب الحكم لجهة التدقيق وتربط بتقريرها. بيانات التدريب: WELFake و GossipCop و PolitiFact (FakeNewsNet) للإنجليزية، و Arabic Fake News للعربية."
     },
     en: {
@@ -74,7 +75,8 @@ const I18N = (() => {
       vReal: "Reads like reliable news", vFake: "Reads like misleading news", vLow: "Inconclusive", vShort: "Too short to judge",
       subConf: (p) => `Model confidence ${p}%`,
       subLow: (lean, p) => `Leans slightly “${lean}” at only ${p}% confidence. Don’t rely on this result.`,
-      subShort: "The model needs at least a paragraph to judge the style. Add the full article.",
+      subShort: "The text is short, so this result is less accurate. Add the full article for a better one.",
+      errShort: "Type at least 15 characters.",
       leanReal: "reliable", leanFake: "misleading",
       scaleFake: "Misleading", scaleMid: "Inconclusive", scaleReal: "Reliable",
       sigFake: "Words pulling towards misleading", sigReal: "Words pulling towards reliable", sigNone: "Nothing stands out",
@@ -104,7 +106,7 @@ const I18N = (() => {
       m2: "Compares your claim with over 53,000 reports from fact-checkers such as Fatabyyano, Misbar, AFP, Snopes, Full Fact and Africa Check, and shows the closest ones with the checker’s verdict and a link to the report.",
       m3t: "Limits",
       m3: "The model doesn’t know facts and doesn’t check sources. The Arabic data was labelled by the publishing site’s credibility, not by checking each story, so treat the result as a first signal and always go to a trusted source before sharing.",
-      privacy: "No text is sent to a server: the models download once and run on your device.",
+      privacy: "Article analysis runs on your device and its text is never sent to a server. Claim search and the news feed go through the site\u2019s server, which stores nothing.",
       credits: "Claims databases: AraFacts (CC BY-NC 4.0), fact-check-bureau (CC BY 4.0) and ClaimReview 2025Q4 (CC BY-NC 4.0). Every result credits the fact-checker and links to its report. Training data: WELFake, GossipCop and PolitiFact (FakeNewsNet) for English, and Arabic Fake News for Arabic."
     }
   };
