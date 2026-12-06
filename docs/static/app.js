@@ -1,153 +1,178 @@
-const textArea = document.getElementById("news-text");
-const count = document.getElementById("char-count");
-const button = document.getElementById("analyze-btn");
-const errorBox = document.getElementById("error-box");
-const resultCard = document.getElementById("result-card");
-button.disabled = true; // enabled once the model has loaded
+const $ = (id) => document.getElementById(id);
+const { t } = I18N;
 
-textArea.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") button.click();
-});
-
-textArea.addEventListener("input", () => {
-  count.textContent = `${textArea.value.length.toLocaleString()} characters`;
-});
-
-async function checkHealth() {
-  const status = document.getElementById("engine-status");
-  const caption = document.getElementById("model-caption");
-  try {
-    await VeritasModel.load("model.json");
-    status.textContent = "Model loaded in your browser";
-    caption.textContent = "Runs locally · nothing is uploaded";
-    setModelStatus("READY", "ready");
-    button.disabled = false;
-  } catch {
-    status.textContent = "Model failed to load";
-    caption.textContent = "Reload the page";
-    setModelStatus("OFFLINE", "offline");
+const SAMPLES = {
+  ar: {
+    formal: "أعلنت وزارة الصحة اليوم الثلاثاء تسجيل 412 إصابة جديدة بفيروس كورونا خلال الساعات الأربع والعشرين الماضية، مقابل 389 إصابة أمس، فيما تعافى 530 مصاباً. وقال المتحدث باسم الوزارة في مؤتمر صحفي إن نسبة إشغال أسرّة العناية المركزة بلغت 38 في المئة، داعياً المواطنين إلى الالتزام بالإجراءات الوقائية واستكمال جرعات اللقاح في المراكز المعتمدة. وأضاف أن الوزارة ستراجع الإجراءات المعمول بها نهاية الشهر الجاري في ضوء تطور المؤشرات الوبائية.",
+    viral: "عاجل وخطير جداً!! شاهد قبل الحذف 😱 فضيحة كبرى تهز البلاد بعد أن كشف مصدر سري أن الحكومة تخفي الحقيقة عن الشعب منذ سنوات، والإعلام صامت تماماً! انشر الخبر قبل أن يحذفوه، فالجميع يجب أن يعرف ما يحدث خلف الأبواب المغلقة. لن تصدق ما سيحدث بعد ذلك، والتفاصيل الكاملة صادمة وستقلب كل شيء رأساً على عقب."
+  },
+  en: {
+    formal: "WASHINGTON (Reuters) - The U.S. Senate on Tuesday approved a bill to fund the government through December, averting a shutdown. The measure passed 72-25 and now goes to the House of Representatives, where lawmakers are expected to take it up later this week, according to congressional aides. The package also includes disaster relief funding for states hit by recent hurricanes, a spokesman for the Senate Appropriations Committee said.",
+    viral: "BREAKING: You won't BELIEVE what was just exposed!!! The mainstream media is hiding this from you and everyone knows it. A secret insider just leaked the truth and the elites are FURIOUS. Share this before they delete it! This changes EVERYTHING and the liberal media will never report it. WATCH the shocking video now before it disappears forever."
   }
+};
+
+// ---------- Language ----------
+function refreshDynamic() {
+  setCount($("news-text"), $("char-count"));
+  setCount($("claim-text"), $("claim-count"));
+  renderEngine(engineState);
+  if (lastResult) renderResult(lastResult);
+  if (lastError) showError(lastError);
+  if (lastClaims) renderClaims(lastClaims);
+  if (lastClaimMsg) showClaimMsg(lastClaimMsg);
+}
+$("lang-toggle").addEventListener("click", () => { I18N.set(I18N.lang === "ar" ? "en" : "ar"); refreshDynamic(); });
+
+// ---------- Tabs ----------
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(tab) {
+  tabs.forEach((b) => {
+    const on = b === tab;
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute("aria-controls")).hidden = !on;
+  });
+}
+tabs.forEach((b, i) => {
+  b.addEventListener("click", () => selectTab(b));
+  b.addEventListener("keydown", (e) => {
+    const dir = (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) * (document.dir === "rtl" ? -1 : 1);
+    if (!dir) return;
+    const next = tabs[(i + dir + tabs.length) % tabs.length]; selectTab(next); next.focus();
+  });
+});
+
+// ---------- Article analysis ----------
+const textArea = $("news-text"), button = $("analyze-btn");
+let engineState = "loading", lastResult = null, lastError = null;
+
+function setCount(area, out) { out.textContent = area.value.length ? t("chars", area.value.length) : ""; }
+textArea.addEventListener("input", () => setCount(textArea, $("char-count")));
+textArea.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") button.click(); });
+document.querySelectorAll("[data-sample]").forEach((b) => b.addEventListener("click", () => {
+  textArea.value = SAMPLES[I18N.lang][b.dataset.sample]; setCount(textArea, $("char-count")); button.click();
+}));
+$("clear-btn").addEventListener("click", () => {
+  textArea.value = ""; setCount(textArea, $("char-count")); resetVerdict(); textArea.focus();
+});
+
+function renderEngine(state) {
+  engineState = state;
+  $("engine-status").dataset.state = state;
+  $("engine-text").textContent = t(state === "ready" ? "ready" : state === "failed" ? "loadFail" : "loading");
+}
+function resetVerdict() {
+  lastResult = null; lastError = null;
+  $("result").hidden = true; $("error-box").hidden = true; $("verdict-empty").hidden = false;
+  $("verdict").dataset.tone = "";
 }
 
-function setModelStatus(text, cls) {
-  const el = document.getElementById("model-status");
-  el.textContent = text;
-  el.className = cls;
+async function init() {
+  try {
+    await VeritasModel.load("model.json");
+    renderEngine("ready"); button.disabled = false;
+    VeritasModel.loadArabic("model_ar.json").catch(() => {}); // warm up in the background
+  } catch { renderEngine("failed"); }
 }
 
 button.addEventListener("click", async () => {
   const article = textArea.value.trim();
-  errorBox.hidden = true;
-  resultCard.hidden = true;
-  if (article.length < 1) {
-    showError("Paste some text first.");
-    return;
-  }
+  resetVerdict();
+  if (!article) { showError("errEmpty"); return; }
   button.disabled = true;
-  button.querySelector("span").textContent = "Analyzing…";
+  const label = button.querySelector("span"); label.textContent = t("analyzing");
   try {
-    await new Promise((r) => setTimeout(r, 50));
     const lang = VeritasModel.detectLanguage(article);
     if (lang === "ar") await VeritasModel.loadArabic("model_ar.json");
+    await new Promise((r) => setTimeout(r, 30));
     const data = VeritasModel.predict(article, lang);
-    if (data.unsupported) {
-      showError(data.unsupported === "language"
-        ? "Supported languages: English and Arabic. Paste a news article in one of them."
-        : "No recognizable words in this text for the model. Try a longer text in English or Arabic.");
-      return;
-    }
+    if (data.unsupported) { showError(data.unsupported === "language" ? "errLang" : "errWords"); return; }
     renderResult(data);
   } catch (error) {
-    showError(error instanceof TypeError || /load failed/.test(error && error.message)
-      ? "Could not download the model. Check your connection and try again."
-      : "Could not analyze this article.");
+    showError(error instanceof TypeError || /load failed/.test(error && error.message) ? "errDownload" : "errGeneric");
   } finally {
-    button.disabled = false;
-    button.querySelector("span").textContent = "Analyze article";
+    button.disabled = false; label.textContent = t("analyze");
   }
 });
+
+function showError(key) {
+  lastError = key;
+  $("verdict-empty").hidden = true; $("result").hidden = true;
+  const box = $("error-box"); box.textContent = t(key); box.hidden = false;
+}
+
+function chips(ul, words) {
+  ul.replaceChildren();
+  if (!words.length) { const li = document.createElement("li"); li.className = "none"; li.textContent = t("sigNone"); ul.append(li); return; }
+  for (const w of words) { const li = document.createElement("li"); li.textContent = w; li.dir = "auto"; ul.append(li); }
+}
 
 function renderResult(data) {
-  const label = String(data.label ?? data.prediction ?? "Unknown");
-  const normalized = label.toLowerCase();
-  const isFake = normalized.includes("fake");
-  const title = isFake ? "FAKE NEWS" : normalized.includes("real") ? "REAL NEWS" : label.toUpperCase();
-  const rawConfidence = Number(data.confidence);
-  const pct = Number.isFinite(rawConfidence) ? (rawConfidence <= 1 ? rawConfidence * 100 : rawConfidence) : null;
-  const sym = document.getElementById("result-symbol");
-  if (data.shortText) {
-    // Too little text for a reliable verdict: show UNCERTAIN, keep the raw lean as a small hint only.
-    document.getElementById("prediction").textContent = "غير متأكد · UNCERTAIN";
-    const lean = isFake ? "FAKE" : "REAL", lp = pct === null ? "—" : pct.toFixed(0) + "%";
-    const lt = document.getElementById("label-text");
-    lt.replaceChildren();
-    const l1 = document.createElement("div"); l1.dir = "rtl"; l1.textContent = "النص قصير. الموديل يميل إلى " + lean + " (" + lp + ") لكن هذا غير موثوق.";
-    const l2 = document.createElement("div"); l2.textContent = "Short text: the model leans " + lean + ", unreliable.";
-    lt.append(l1, l2);
-    document.getElementById("confidence").textContent = "—";
-    document.getElementById("confidence-bar").style.width = "0%";
-    sym.textContent = "?"; sym.style.background = "#3a3020"; sym.style.color = "#ffc872";
-  } else {
-    document.getElementById("prediction").textContent = data.lowConfidence ? `${title} ?` : title;
-    document.getElementById("label-text").replaceChildren(document.createTextNode(data.lowConfidence
-      ? `Low confidence: the model only slightly leans ${label}. Treat this as inconclusive.`
-      : `Model label: ${label}`));
-    document.getElementById("confidence").textContent = pct === null ? "Not provided" : `${pct.toFixed(2)}%`;
-    document.getElementById("confidence-bar").style.width = pct === null ? "0%" : `${Math.max(0, Math.min(100, pct))}%`;
-    sym.textContent = data.lowConfidence ? "?" : isFake ? "!" : "✓";
-    sym.style.background = data.lowConfidence ? "#3a3020" : isFake ? "#3b2630" : "#18372f";
-    sym.style.color = data.lowConfidence ? "#ffc872" : isFake ? "#ff9eaf" : "#65dfb4";
-  }
-  document.getElementById("disclaimer").textContent = (data.shortText ? "تنبيه: النص قصير جداً فلا يمكن الحكم عليه. الموديل يقرأ الأسلوب ويحتاج نصاً أطول (فقرة على الأقل). Short text: no verdict. " : "") + (data.disclaimer || "This is a dataset-trained text classifier. It does not independently fact-check claims.");
-  const tag = document.getElementById("result-tag"); tag.textContent = data.shortText ? "NO VERDICT" : data.lowConfidence ? "LOW CONFIDENCE" : "COMPLETE";
-  resultCard.hidden = false;
-  resultCard.scrollIntoView({behavior:"smooth", block:"nearest"});
+  lastResult = data; lastError = null;
+  const isFake = data.label === "fake", pct = data.confidence;
+  const realPct = isFake ? 100 - pct : pct; // position on the misleading → reliable scale
+  const tone = data.shortText ? "short" : data.lowConfidence ? "low" : isFake ? "fake" : "real";
+  $("verdict").dataset.tone = tone;
+  $("stamp-text").textContent = t({ short: "vShort", low: "vLow", fake: "vFake", real: "vReal" }[tone]);
+  const lean = t(isFake ? "leanFake" : "leanReal"), p = Math.round(pct);
+  $("verdict-sub").textContent = tone === "short" ? t("subShort") : tone === "low" ? t("subLow", lean, p) : t("subConf", pct.toFixed(1));
+  $("gauge").hidden = tone === "short";
+  $("gauge-fill").style.inlineSize = realPct + "%";
+  $("gauge-mark").style.insetInlineStart = `calc(${realPct}% - 1px)`;
+  $("signals").hidden = tone === "short";
+  chips($("sig-fake"), data.towardsFake.slice(0, 5));
+  chips($("sig-real"), data.towardsReal.slice(0, 5));
+  $("model-note").textContent = t(data.lang === "ar" ? "noteAr" : "noteEn");
+  $("verdict-empty").hidden = true; $("error-box").hidden = true; $("result").hidden = false;
+  const stamp = $("stamp"); stamp.classList.remove("land"); void stamp.offsetWidth; stamp.classList.add("land");
+  if (window.matchMedia("(max-width: 900px)").matches) $("verdict").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function showError(message) {
-  errorBox.textContent = message;
-  errorBox.hidden = false;
-}
-checkHealth();
-
-// ---- Claim check (fact-check lookup) ----
-const claimText = document.getElementById("claim-text");
-const claimBtn = document.getElementById("claim-btn");
-const claimMsg = document.getElementById("claim-msg");
-const claimOut = document.getElementById("claim-results");
-claimText.addEventListener("input", () => {
-  document.getElementById("claim-count").textContent = `${claimText.value.length.toLocaleString()} characters`;
-});
+// ---------- Claim lookup ----------
+const claimText = $("claim-text"), claimBtn = $("claim-btn"), claimOut = $("claim-results");
+let lastClaims = null, lastClaimMsg = null;
+claimText.addEventListener("input", () => setCount(claimText, $("claim-count")));
 claimText.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") claimBtn.click(); });
-const VERDICT = {
-  F: ["false", "مفنَّد · False"], P: ["partly", "مضلِّل جزئياً · Partly false"], T: ["true", "صحيح · True"],
-  S: ["other", "ساخر · Sarcasm"], U: ["other", "غير قابل للتحقق · Unverifiable"] };
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (cls === "claim-note") e.dir = "rtl"; return e; }
+const VERDICT = { F: ["false", "vF"], P: ["partly", "vP"], T: ["true", "vT"], S: ["other", "vS"], U: ["other", "vU"] };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+function showClaimMsg(key) { lastClaimMsg = key; const m = $("claim-msg"); m.textContent = t(key); m.hidden = false; }
+
 function renderClaims(results) {
+  lastClaims = results;
   claimOut.replaceChildren();
   const best = results[0] || { sim: 0 }, b = ClaimCheck.band(best.sim);
-  if (b === "none") {
-    claimOut.append(el("div", "claim-note", "ما لقيت تدقيقاً لهذا الادعاء في القاعدة (أقرب نتيجة تشابهها " + Math.round(best.sim * 100) + "٪ فقط). هذا لا يعني أن الادعاء صحيح أو مزيف: القاعدة تغطي ادعاءات 2016–2021 فقط، وقد لا يكون الادعاء مدقَّقاً."));
-    return;
-  }
-  if (b === "similar") claimOut.append(el("div", "claim-note", "أقرب نتيجة مشابهة وليست مطابقة مؤكدة. تأكد من النص قبل الاعتماد عليها."));
+  if (b === "none") { claimOut.append(el("p", "hint", t("claimNone", Math.round(best.sim * 100)))); return; }
+  if (b === "similar") claimOut.append(el("p", "hint caution", t("claimSimilar")));
+  const list = el("ol", "claim-list");
   results.filter((r) => ClaimCheck.band(r.sim) !== "none").forEach((r) => {
-    const v = VERDICT[r.l] || VERDICT.U, item = el("article", "claim-item"), top = el("div", "claim-top");
-    top.append(el("span", "claim-badge " + v[0], v[1]));
-    const sim = el("span", "claim-sim"); sim.append("SIMILARITY ", el("b", "", Math.round(r.sim * 100) + "%")); top.append(sim);
-    const text = el("p", "claim-text", r.t); text.dir = "auto";
-    const meta = el("div", "claim-meta"); meta.append(el("span", "", r.s), el("span", "", r.d));
-    const link = el("a", "", "Read the fact-check ↗"); link.href = r.u; link.target = "_blank"; link.rel = "noopener noreferrer"; meta.append(link);
-    item.append(top, text, meta); claimOut.append(item);
+    const v = VERDICT[r.l] || VERDICT.U, item = el("li", "claim-item");
+    const top = el("div", "claim-top");
+    top.append(el("span", "claim-badge " + v[0], t(v[1])));
+    const sim = el("span", "claim-sim", `${t("similarity")} ${Math.round(r.sim * 100)}%`);
+    top.append(sim);
+    const text = el("p", "claim-text", r.t); text.dir = "rtl"; text.lang = "ar";
+    const meta = el("div", "claim-meta");
+    meta.append(el("span", "", r.s === "FactuelAFP" ? "AFP" : r.s), el("span", "", r.d));
+    const link = el("a", "", t("readReport")); link.href = r.u; link.target = "_blank"; link.rel = "noopener noreferrer";
+    meta.append(link);
+    item.append(top, text, meta); list.append(item);
   });
+  claimOut.append(list);
 }
+
 claimBtn.addEventListener("click", async () => {
-  const q = claimText.value.trim(); claimMsg.hidden = true; claimMsg.dir = "auto"; claimOut.replaceChildren();
+  const q = claimText.value.trim();
+  $("claim-msg").hidden = true; lastClaimMsg = null; lastClaims = null; claimOut.replaceChildren();
   const letters = (q.match(/\p{L}/gu) || []).length, ar = (q.match(/\p{Script=Arabic}/gu) || []).length;
-  if (q.length < 15) { claimMsg.textContent = "اكتب ادعاءً من 15 حرفاً على الأقل."; claimMsg.dir = "rtl"; claimMsg.hidden = false; return; }
-  if (!letters || ar / letters < 0.6) { claimMsg.textContent = "قاعدة الادعاءات عربية فقط. اكتب الادعاء بالعربية."; claimMsg.dir = "rtl"; claimMsg.hidden = false; return; }
-  claimBtn.disabled = true; claimBtn.querySelector("span").textContent = "Searching…";
+  if (q.length < 15) { showClaimMsg("claimShort"); return; }
+  if (!letters || ar / letters < 0.6) { showClaimMsg("claimArabic"); return; }
+  claimBtn.disabled = true; const label = claimBtn.querySelector("span"); label.textContent = t("searching");
   try { await ClaimCheck.load("claims_db.json"); renderClaims(ClaimCheck.search(q, 3)); }
-  catch { claimMsg.textContent = "تعذر تحميل قاعدة الادعاءات. أعد تحميل الصفحة."; claimMsg.dir = "rtl"; claimMsg.hidden = false; }
-  finally { claimBtn.disabled = false; claimBtn.querySelector("span").textContent = "Search fact-checks"; }
+  catch { showClaimMsg("claimFail"); }
+  finally { claimBtn.disabled = false; label.textContent = t("search"); }
 });
+
+I18N.apply();
+refreshDynamic();
+init();
