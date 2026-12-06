@@ -28,27 +28,31 @@ const ClaimCheck = (() => {
   const counts = (arr) => { const m = new Map(); for (const g of arr) m.set(g, (m.get(g) || 0) + 1); return m; };
   const gramsFor = (lang) => (lang === "en" ? gramsEn : gramsAr);
 
+  // Builds the TF-IDF index for one language from the claim rows. Shared by the browser and the server function.
+  function build(lang, rows) {
+    const grams = gramsFor(lang), N = rows.length, df = new Map(), docs = rows.map((x) => counts(grams(x.t)));
+    for (const d of docs) for (const g of d.keys()) df.set(g, (df.get(g) || 0) + 1);
+    const idf = new Map(); for (const [g, c] of df) idf.set(g, Math.log((1 + N) / (1 + c)) + 1);
+    const inv = new Map();
+    docs.forEach((d, i) => {
+      let n2 = 0; const tmp = [];
+      for (const [g, c] of d) { const w = (1 + Math.log(c)) * idf.get(g); tmp.push([g, w]); n2 += w * w; }
+      const nn = Math.sqrt(n2) || 1;
+      for (const [g, w] of tmp) { let a = inv.get(g); if (!a) inv.set(g, (a = [])); a.push(i, w / nn); }
+    });
+    DBS[lang] = { ready: Promise.resolve(N), rows, idf, inv };
+    return N;
+  }
   function load(lang, url) {
     if (DBS[lang]) return DBS[lang].ready;
     const db = { ready: null };
     DBS[lang] = db;
-    db.ready = fetch(url).then((r) => { if (!r.ok) throw new Error("claims db load failed"); return r.json(); }).then((rows) => {
-      const grams = gramsFor(lang), N = rows.length, df = new Map(), docs = rows.map((x) => counts(grams(x.t)));
-      for (const d of docs) for (const g of d.keys()) df.set(g, (df.get(g) || 0) + 1);
-      const idf = new Map(); for (const [g, c] of df) idf.set(g, Math.log((1 + N) / (1 + c)) + 1);
-      const inv = new Map();
-      docs.forEach((d, i) => {
-        let n2 = 0; const tmp = [];
-        for (const [g, c] of d) { const w = (1 + Math.log(c)) * idf.get(g); tmp.push([g, w]); n2 += w * w; }
-        const nn = Math.sqrt(n2) || 1;
-        for (const [g, w] of tmp) { let a = inv.get(g); if (!a) inv.set(g, (a = [])); a.push(i, w / nn); }
-      });
-      Object.assign(db, { rows, idf, inv });
-      return N;
-    });
+    db.ready = fetch(url).then((r) => { if (!r.ok) throw new Error("claims db load failed"); return r.json(); })
+      .then((rows) => { const N = build(lang, rows); DBS[lang].ready = db.ready; return N; });
     db.ready.catch(() => { delete DBS[lang]; });
     return db.ready;
   }
+  const isLoaded = (lang) => !!(DBS[lang] && DBS[lang].inv);
   function search(lang, q, k = 3) {
     const db = DBS[lang]; if (!db || !db.inv) return [];
     const qc = counts(gramsFor(lang)(q)), qv = []; let n2 = 0;
@@ -63,6 +67,6 @@ const ClaimCheck = (() => {
     const [same, rel] = lang === "en" ? [0.8, 0.4] : [0.8, 0.5];
     return s >= same ? "same" : s >= rel ? "related" : "none";
   };
-  return { load, search, band };
+  return { load, build, isLoaded, search, band };
 })();
 if (typeof module !== "undefined") module.exports = ClaimCheck;

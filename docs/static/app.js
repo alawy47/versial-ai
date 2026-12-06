@@ -78,10 +78,12 @@ async function init() {
 }
 
 button.addEventListener("click", () => analyzeNow());
+const MIN_ARTICLE = 15;
 async function analyzeNow() {
   const article = textArea.value.trim();
   resetVerdict();
   if (!article) { showError("errEmpty"); return; }
+  if (article.length < MIN_ARTICLE) { showError("errShort"); return; }
   button.disabled = true;
   const label = button.querySelector("span"); label.textContent = t("analyzing");
   try {
@@ -114,15 +116,15 @@ function renderResult(data) {
   lastResult = data; lastError = null;
   const isFake = data.label === "fake", pct = data.confidence;
   const realPct = isFake ? 100 - pct : pct; // position on the misleading → reliable scale
-  const tone = data.shortText ? "short" : data.lowConfidence ? "low" : isFake ? "fake" : "real";
+  const tone = data.lowConfidence ? "low" : isFake ? "fake" : "real";
   $("verdict").dataset.tone = tone;
   $("stamp-text").textContent = t({ short: "vShort", low: "vLow", fake: "vFake", real: "vReal" }[tone]);
   const lean = t(isFake ? "leanFake" : "leanReal"), p = Math.round(pct);
-  $("verdict-sub").textContent = tone === "short" ? t("subShort") : tone === "low" ? t("subLow", lean, p) : t("subConf", pct.toFixed(1));
-  $("gauge").hidden = tone === "short";
+  $("verdict-sub").textContent = (tone === "low" ? t("subLow", lean, p) : t("subConf", pct.toFixed(1))) + (data.shortText ? " " + t("subShort") : "");
+  $("gauge").hidden = false;
   $("gauge-fill").style.inlineSize = realPct + "%";
   $("gauge-mark").style.insetInlineStart = `calc(${realPct}% - 1px)`;
-  $("signals").hidden = tone === "short";
+  $("signals").hidden = false;
   chips($("sig-fake"), data.towardsFake.slice(0, 5));
   chips($("sig-real"), data.towardsReal.slice(0, 5));
   $("model-note").textContent = t(data.lang === "ar" ? "noteAr" : "noteEn");
@@ -166,6 +168,21 @@ function renderClaims(results, lang) {
   claimOut.append(list);
 }
 
+// Search on the server first: the English database is 10 MB and its index needs ~130 MB of memory,
+// too much for many phones. If the server can't be reached, search in the browser instead.
+async function searchClaims(lang, q) {
+  if (!ClaimCheck.isLoaded(lang)) {
+    try {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
+      const r = await fetch(`/.netlify/functions/claims?lang=${lang}&q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+      clearTimeout(timer);
+      if (r.ok) { const d = await r.json(); if (Array.isArray(d.results)) return d.results; }
+    } catch { /* fall back to the browser */ }
+  }
+  await ClaimCheck.load(lang, `claims_${lang}.json`);
+  return ClaimCheck.search(lang, q, 3);
+}
+
 claimBtn.addEventListener("click", async () => {
   const q = claimText.value.trim();
   $("claim-msg").hidden = true; lastClaimMsg = null; lastClaims = null; claimOut.replaceChildren();
@@ -173,7 +190,7 @@ claimBtn.addEventListener("click", async () => {
   const lang = VeritasModel.detectLanguage(q);
   if (lang !== "ar" && lang !== "en") { showClaimMsg("claimLang"); return; }
   claimBtn.disabled = true; const label = claimBtn.querySelector("span"); label.textContent = t("searching");
-  try { await ClaimCheck.load(lang, `claims_${lang}.json`); renderClaims(ClaimCheck.search(lang, q, 3), lang); }
+  try { renderClaims(await searchClaims(lang, q), lang); }
   catch { showClaimMsg("claimFail"); }
   finally { claimBtn.disabled = false; label.textContent = t("search"); }
 });
