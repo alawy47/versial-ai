@@ -2,3 +2,6 @@
 __pycache__/
 data/*.csv
 data/model_ar_check.json
+data/model_en_check.json
+data/english/
+data/claims/

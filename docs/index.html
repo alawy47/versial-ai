@@ -30,13 +30,14 @@
   <main>
     <section class="intro wrap">
       <h1 data-i18n="h1">قبل أن تشارك الخبر، افحصه.</h1>
-      <p class="lede" data-i18n="lede">الصق مقالاً لتقرأ الأداة أسلوبه، أو اكتب ادعاءً لتبحث عنه في تقارير جهات التدقيق العربية. كل شيء يجري داخل متصفحك.</p>
+      <p class="lede" data-i18n="lede">الصق مقالاً لتقرأ الأداة أسلوبه، أو اكتب ادعاءً لتبحث عنه في تقارير جهات التدقيق حول العالم، أو تصفّح أخبار اليوم وافحصها.</p>
     </section>
 
     <section class="desk wrap" id="tool">
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-article" aria-controls="panel-article" aria-selected="true" data-i18n="tabArticle">تحليل مقال</button>
         <button role="tab" id="tab-claim" aria-controls="panel-claim" aria-selected="false" tabindex="-1" data-i18n="tabClaim">البحث عن ادعاء</button>
+        <button role="tab" id="tab-news" aria-controls="panel-news" aria-selected="false" tabindex="-1" data-i18n="tabNews">أخبار العالم</button>
       </div>
 
       <!-- Article analysis -->
@@ -89,7 +90,13 @@
             <label for="claim-text" data-i18n="claimLabel">الادعاء</label>
             <span class="counter" id="claim-count"></span>
           </div>
-          <textarea id="claim-text" class="claim-input" dir="rtl" data-i18n-ph="claimPh" placeholder="اكتب الادعاء بالعربية، مثل: منظمة الصحة العالمية تقول إن الكحول لا يقتل كورونا"></textarea>
+          <textarea id="claim-text" class="claim-input" dir="auto" data-i18n-ph="claimPh" placeholder="اكتب الادعاء بالعربية، مثل: منظمة الصحة العالمية تقول إن الكحول لا يقتل كورونا"></textarea>
+          <div class="samples claim-samples">
+            <span data-i18n="tryLabel">جرّب مثالاً:</span>
+            <button type="button" class="link-btn" data-claim="لقاح كورونا يغير الحمض النووي للإنسان" lang="ar">لقاح كورونا يغيّر الحمض النووي</button>
+            <button type="button" class="link-btn" data-claim="The moon landing was faked by NASA" lang="en">The moon landing was faked</button>
+            <button type="button" class="link-btn" data-claim="5G towers spread the coronavirus" lang="en">5G spreads coronavirus</button>
+          </div>
           <div class="sheet-foot">
             <p class="note" data-i18n="claimNote">نبحث في 4,633 ادعاءً عربياً دقّقتها مسبار وفتبيّن و AFP بين 2016 و2021. عدم وجود نتيجة لا يعني أن الادعاء صحيح.</p>
             <div class="actions">
@@ -102,6 +109,22 @@
           <div id="claim-results" class="claim-results"><p class="hint" data-i18n="claimEmpty">ستظهر هنا أقرب التدقيقات المنشورة، مع رابط التقرير الأصلي لكل منها.</p></div>
         </aside>
       </div>
+
+      <!-- World news feed -->
+      <div class="panel news-panel" id="panel-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+        <div class="news-bar">
+          <div class="segmented" role="group" aria-label="Language" id="news-filter">
+            <button type="button" data-lang="all" aria-pressed="true" data-i18n="fAll">الكل</button>
+            <button type="button" data-lang="en" aria-pressed="false">English</button>
+            <button type="button" data-lang="ar" aria-pressed="false">عربي</button>
+          </div>
+          <p class="news-meta" id="news-meta"></p>
+          <button type="button" class="ghost-btn" id="news-refresh" data-i18n="refresh">تحديث</button>
+        </div>
+        <p class="note" data-i18n="newsNote">عناوين حديثة من مؤسسات إخبارية حول العالم. اختر «حلّل المقال» لنجلب نص الخبر ونقرأ أسلوبه، أو «ابحث في التدقيقات» لنبحث عن العنوان في تقارير المدقّقين.</p>
+        <div class="verdict-error" id="news-error" hidden></div>
+        <ol class="news-list" id="news-list" aria-live="polite"></ol>
+      </div>
     </section>
 
     <section class="method wrap" id="method">
@@ -111,7 +134,7 @@
           <h3 data-i18n="m1t">قراءة الأسلوب</h3>
           <p data-i18n="m1">نموذجان لتصنيف النصوص، واحد لكل لغة، تعلّما من عشرات الآلاف من المقالات المصنّفة. يلتقط النموذج أنماط الصياغة والمفردات، ثم يعطي درجة ثقة ويعرض الكلمات التي أثّرت في قراره.</p>
           <dl class="facts">
-            <div><dt data-i18n="fEn">الإنجليزي</dt><dd data-i18n="fEnV">دقة 99.1٪ على بيانات ISOT</dd></div>
+            <div><dt data-i18n="fEn">الإنجليزي</dt><dd data-i18n="fEnV">دقة 94.5٪ على 11,436 مقال اختبار: أخبار عامة 96.8٪، أخبار المشاهير 84.1٪</dd></div>
             <div><dt data-i18n="fAr">العربي</dt><dd id="ar-acc" data-i18n="fArV">دقة 84.7٪ على 54,878 مقال اختبار</dd></div>
           </dl>
         </div>

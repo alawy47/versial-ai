@@ -19,8 +19,9 @@ function refreshDynamic() {
   renderEngine(engineState);
   if (lastResult) renderResult(lastResult);
   if (lastError) showError(lastError);
-  if (lastClaims) renderClaims(lastClaims);
+  if (lastClaims) renderClaims(...lastClaims);
   if (lastClaimMsg) showClaimMsg(lastClaimMsg);
+  if (typeof renderNews === "function") renderNews();
 }
 $("lang-toggle").addEventListener("click", () => { I18N.set(I18N.lang === "ar" ? "en" : "ar"); refreshDynamic(); });
 
@@ -39,6 +40,7 @@ tabs.forEach((b, i) => {
     const dir = (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0) * (document.dir === "rtl" ? -1 : 1);
     if (!dir) return;
     const next = tabs[(i + dir + tabs.length) % tabs.length]; selectTab(next); next.focus();
+    if (next.id === "tab-news" && !newsData) loadNews();
   });
 });
 
@@ -132,28 +134,30 @@ function renderResult(data) {
 const claimText = $("claim-text"), claimBtn = $("claim-btn"), claimOut = $("claim-results");
 let lastClaims = null, lastClaimMsg = null;
 claimText.addEventListener("input", () => setCount(claimText, $("claim-count")));
+document.querySelectorAll("[data-claim]").forEach((b) => b.addEventListener("click", () => {
+  claimText.value = b.dataset.claim; setCount(claimText, $("claim-count")); claimBtn.click();
+}));
 claimText.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") claimBtn.click(); });
 const VERDICT = { F: ["false", "vF"], P: ["partly", "vP"], T: ["true", "vT"], S: ["other", "vS"], U: ["other", "vU"] };
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
 function showClaimMsg(key) { lastClaimMsg = key; const m = $("claim-msg"); m.textContent = t(key); m.hidden = false; }
 
-function renderClaims(results) {
-  lastClaims = results;
+function renderClaims(results, lang) {
+  lastClaims = [results, lang];
   claimOut.replaceChildren();
-  const best = results[0] || { sim: 0 }, b = ClaimCheck.band(best.sim);
+  const best = results[0] || { sim: 0 }, b = ClaimCheck.band(best.sim, lang);
   if (b === "none") { claimOut.append(el("p", "hint", t("claimNone", Math.round(best.sim * 100)))); return; }
-  if (b === "similar") claimOut.append(el("p", "hint caution", t("claimSimilar")));
+  claimOut.append(el("p", "hint caution", t(b === "same" ? "claimSame" : "claimRelated")));
   const list = el("ol", "claim-list");
-  results.filter((r) => ClaimCheck.band(r.sim) !== "none").forEach((r) => {
+  results.filter((r) => ClaimCheck.band(r.sim, lang) !== "none").forEach((r) => {
     const v = VERDICT[r.l] || VERDICT.U, item = el("li", "claim-item");
     const top = el("div", "claim-top");
     top.append(el("span", "claim-badge " + v[0], t(v[1])));
-    const sim = el("span", "claim-sim", `${t("similarity")} ${Math.round(r.sim * 100)}%`);
-    top.append(sim);
-    const text = el("p", "claim-text", r.t); text.dir = "rtl"; text.lang = "ar";
+    top.append(el("span", "claim-sim", `${t("similarity")} ${Math.round(r.sim * 100)}%`));
+    const text = el("p", "claim-text", r.t); text.dir = "auto"; text.lang = lang;
     const meta = el("div", "claim-meta");
-    meta.append(el("span", "", r.s === "FactuelAFP" ? "AFP" : r.s), el("span", "", r.d));
+    meta.append(el("span", "", r.s), el("span", "", r.d));
     const link = el("a", "", t("readReport")); link.href = r.u; link.target = "_blank"; link.rel = "noopener noreferrer";
     meta.append(link);
     item.append(top, text, meta); list.append(item);
@@ -164,14 +168,84 @@ function renderClaims(results) {
 claimBtn.addEventListener("click", async () => {
   const q = claimText.value.trim();
   $("claim-msg").hidden = true; lastClaimMsg = null; lastClaims = null; claimOut.replaceChildren();
-  const letters = (q.match(/\p{L}/gu) || []).length, ar = (q.match(/\p{Script=Arabic}/gu) || []).length;
   if (q.length < 15) { showClaimMsg("claimShort"); return; }
-  if (!letters || ar / letters < 0.6) { showClaimMsg("claimArabic"); return; }
+  const lang = VeritasModel.detectLanguage(q);
+  if (lang !== "ar" && lang !== "en") { showClaimMsg("claimLang"); return; }
   claimBtn.disabled = true; const label = claimBtn.querySelector("span"); label.textContent = t("searching");
-  try { await ClaimCheck.load("claims_db.json"); renderClaims(ClaimCheck.search(q, 3)); }
+  try { await ClaimCheck.load(lang, `claims_${lang}.json`); renderClaims(ClaimCheck.search(lang, q, 3), lang); }
   catch { showClaimMsg("claimFail"); }
   finally { claimBtn.disabled = false; label.textContent = t("search"); }
 });
+
+
+// ---------- World news feed ----------
+const NEWS_API = "/.netlify/functions/";
+let newsLang = "all", newsData = null, newsLoading = false;
+const newsList = $("news-list");
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const min = Math.max(1, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return min < 60 ? t("minsAgo", min) : min < 1440 ? t("hoursAgo", Math.round(min / 60)) : t("daysAgo", Math.round(min / 1440));
+}
+function showNewsError(key) { const e = $("news-error"); e.textContent = t(key); e.hidden = false; }
+
+async function loadNews(force) {
+  if (newsLoading) return;
+  newsLoading = true; $("news-error").hidden = true;
+  if (!newsData || force) { newsList.replaceChildren(el("li", "hint", t("newsLoading"))); }
+  try {
+    const r = await fetch(`${NEWS_API}news?lang=all${force ? "&t=" + Date.now() : ""}`);
+    if (!r.ok) throw new Error();
+    newsData = await r.json();
+    renderNews();
+  } catch { newsList.replaceChildren(); showNewsError("newsFail"); }
+  finally { newsLoading = false; }
+}
+
+function renderNews() {
+  if (!newsData) return;
+  const items = newsData.items.filter((x) => newsLang === "all" || x.lang === newsLang);
+  $("news-meta").textContent = t("newsUpdated", timeAgo(newsData.updated), new Set(items.map((x) => x.source)).size);
+  newsList.replaceChildren();
+  if (!items.length) { newsList.append(el("li", "hint", t("newsEmpty"))); return; }
+  for (const x of items) {
+    const li = el("li", "news-item"); li.lang = x.lang; li.dir = x.lang === "ar" ? "rtl" : "ltr";
+    const meta = el("div", "news-src"); meta.append(el("b", "", x.source), el("span", "", x.region), el("span", "", timeAgo(x.time)));
+    const h = el("h3", "news-title"); const a = el("a", "", x.title); a.href = x.link; a.target = "_blank"; a.rel = "noopener noreferrer"; h.append(a);
+    li.append(meta, h);
+    if (x.summary && x.summary !== x.title) li.append(el("p", "news-sum", x.summary));
+    const act = el("div", "news-actions"); act.dir = document.dir;
+    const b1 = el("button", "link-btn", t("newsAnalyze")); b1.type = "button";
+    b1.addEventListener("click", () => analyzeNews(x, b1));
+    const b2 = el("button", "link-btn", t("newsClaim")); b2.type = "button";
+    b2.addEventListener("click", () => { selectTab($("tab-claim")); claimText.value = x.title; setCount(claimText, $("claim-count")); claimBtn.click(); $("tool").scrollIntoView({ behavior: "smooth" }); });
+    act.append(b1, b2); li.append(act); newsList.append(li);
+  }
+}
+
+async function analyzeNews(x, btn) {
+  const label = btn.textContent; btn.disabled = true; btn.textContent = t("newsFetching");
+  let text = "";
+  try {
+    const r = await fetch(`${NEWS_API}article?url=${encodeURIComponent(x.link)}`);
+    if (r.ok) { const j = await r.json(); text = (j.title ? j.title + "\n\n" : "") + j.text; }
+  } catch {}
+  btn.disabled = false; btn.textContent = label;
+  if (!text) text = x.title + (x.summary ? "\n\n" + x.summary : ""); // fall back to the headline and summary
+  selectTab($("tab-article"));
+  textArea.value = text; setCount(textArea, $("char-count"));
+  $("tool").scrollIntoView({ behavior: "smooth" });
+  button.click();
+}
+
+document.querySelectorAll("#news-filter button").forEach((b) => b.addEventListener("click", () => {
+  newsLang = b.dataset.lang;
+  document.querySelectorAll("#news-filter button").forEach((o) => o.setAttribute("aria-pressed", o === b));
+  renderNews();
+}));
+$("news-refresh").addEventListener("click", () => loadNews(true));
+$("tab-news").addEventListener("click", () => { if (!newsData) loadNews(); });
 
 I18N.apply();
 refreshDynamic();
